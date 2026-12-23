@@ -55,7 +55,7 @@ Tour de rôle sur `poe.txt` (une clé par ligne, relu automatiquement s'il chang
 
 1. Sur [vercel.com/new](https://vercel.com/new), importez ce dépôt.
 2. Fournissez les clés, au choix :
-   - `poe.txt` à la racine du dépôt, **uniquement si le dépôt est privé** ;
+   - `poe.txt`, déjà présent à la racine du dépôt ;
    - ou la variable d'environnement `POE_KEYS` (clés séparées par des virgules ou une par ligne), qui remplace `poe.txt`.
 
    Ajoutez aussi la variable `API_TOKEN` : un mot de passe de votre choix, à mettre ensuite dans les URL avec `&token=...`.
@@ -84,4 +84,4 @@ Une génération qui dépasse 280 secondes (certaines vidéos) est abandonnée s
 - Les nouveaux modèles de Poe apparaissent automatiquement (catalogue relu toutes les heures).
 - **Conditions de Poe** : [la politique d'utilisation](https://poe.com/pages/usage-guidelines) interdit de contourner les limites. Cumuler des comptes gratuits peut entraîner leur suspension.
 - **En ligne** : définissez `API_TOKEN`. Sans lui, toute personne qui a l'adresse peut utiliser vos points et lire une conversation en devinant son `uid`.
-- Ne mettez jamais `poe.txt` dans un dépôt public. `.gitignore` l'exclut : dans un dépôt privé, ajoutez-le avec `git add -f poe.txt`.
+- `poe.txt` est dans le dépôt : si celui-ci est public, tout le monde peut utiliser ces clés. N'y mettez pas la clé d'un compte payant, utilisez plutôt `POE_KEYS`.
