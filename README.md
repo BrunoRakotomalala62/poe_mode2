@@ -4,7 +4,7 @@ API REST en GET pour tous les modèles de Poe, avec rotation des clés de `poe.t
 
 ## Démarrer (Node 20.10 ou plus)
 
-Créez `poe.txt` avec une clé Poe par ligne (il n'est jamais envoyé sur GitHub), puis :
+Créez `poe.txt` avec une clé Poe par ligne, puis :
 
 ```bash
 npm install
@@ -54,9 +54,11 @@ Tour de rôle sur `poe.txt` (une clé par ligne, relu automatiquement s'il chang
 ## Déployer sur Vercel
 
 1. Sur [vercel.com/new](https://vercel.com/new), importez ce dépôt.
-2. Ajoutez les variables d'environnement **avant** de déployer :
-   - `POE_KEYS` : vos clés, séparées par des virgules ou une par ligne ;
-   - `API_TOKEN` : un mot de passe de votre choix, à ajouter ensuite aux URL avec `&token=...`.
+2. Fournissez les clés, au choix :
+   - `poe.txt` à la racine du dépôt, **uniquement si le dépôt est privé** ;
+   - ou la variable d'environnement `POE_KEYS` (clés séparées par des virgules ou une par ligne), qui remplace `poe.txt`.
+
+   Ajoutez aussi la variable `API_TOKEN` : un mot de passe de votre choix, à mettre ensuite dans les URL avec `&token=...`.
 3. Pour que la conversation par `uid` soit conservée, ajoutez une base **Upstash Redis** dans l'onglet *Storage* du projet, puis redéployez. Sans elle, Vercel oublie les conversations dès que le serveur se met en veille.
 
 Une génération qui dépasse 280 secondes (certaines vidéos) est abandonnée sur Vercel.
@@ -82,4 +84,4 @@ Une génération qui dépasse 280 secondes (certaines vidéos) est abandonnée s
 - Les nouveaux modèles de Poe apparaissent automatiquement (catalogue relu toutes les heures).
 - **Conditions de Poe** : [la politique d'utilisation](https://poe.com/pages/usage-guidelines) interdit de contourner les limites. Cumuler des comptes gratuits peut entraîner leur suspension.
 - **En ligne** : définissez `API_TOKEN`. Sans lui, toute personne qui a l'adresse peut utiliser vos points et lire une conversation en devinant son `uid`.
-- Ne publiez jamais `poe.txt` (déjà exclu par `.gitignore`).
+- Ne mettez jamais `poe.txt` dans un dépôt public. `.gitignore` l'exclut : dans un dépôt privé, ajoutez-le avec `git add -f poe.txt`.
