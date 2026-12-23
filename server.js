@@ -16,12 +16,17 @@ app.use((_req, res, next) => {
   res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
   next();
 });
+// Autorise les sites web à appeler la route POST depuis le navigateur
+app.options('*', (_req, res) => {
+  res.set({ 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' }).sendStatus(204);
+});
 
 app.get('/', (_req, res) => res.json({
   nom: 'API Poe',
   routes: {
     texte: '/api/poe?chat=Bonjour comment ça va?&model=gemma-4-31b&uid=123',
     image: '/api/poe?chat=décrivez bien cette photo&model=gemma-4-31b&image_url=URL_IMAGE_ICI&uid=123',
+    photos_envoyees: 'POST /api/poe {"chat", "model", "uid", "images": ["data:image/jpeg;base64,..."]}',
     modeles: '/api/poe/models',
     modeles_utilisables: '/api/poe/models?accessible=1',
     soldes: '/api/poe/quota',
@@ -39,9 +44,11 @@ const texte = (v) => (typeof v === 'string' ? v.trim() : '');
 const vrai = (v) => ['1', 'true', 'oui'].includes(texte(v).toLowerCase());
 const route = (f) => (req, res, next) => f(req, res).catch(next);
 
+const IMAGES_MAX = 4;
+
 async function repondre(q) {
   const chat = texte(q.chat);
-  const imageUrl = texte(q.image_url);
+  const sources = [q.image_url, ...(Array.isArray(q.images) ? q.images : [])].map(texte).filter(Boolean);
   const uid = texte(q.uid);
   if (!chat) throw new ErreurApi(400, 'chat_manquant', 'Le paramètre chat est obligatoire.');
   const maxPoints = q.max_points === undefined ? config.maxPoints : Number(q.max_points);
@@ -49,19 +56,24 @@ async function repondre(q) {
 
   const modele = await trouverModele(texte(q.model) || config.modeleDefaut);
   const media = produitMedia(modele);
-  if (imageUrl && !accepteImage(modele)) {
+  if (sources.length > IMAGES_MAX) throw new ErreurApi(400, 'trop_d_images', `Maximum ${IMAGES_MAX} images par message.`);
+  if (sources.length && !accepteImage(modele)) {
     throw new ErreurApi(400, 'image_non_supportee', `« ${modele.id} » ne lit pas les images. Voir /api/poe/models?vision=1`);
   }
 
   const conv = await lire(uid);
-  if (imageUrl) conv.image = await preparerImage(imageUrl, media || texte(q.detail) === 'high' ? 1536 : 768);
+  if (sources.length) {
+    const cote = media || texte(q.detail) === 'high' ? 1536 : 768;
+    conv.images = await Promise.all(sources.map((x) => preparerImage(x, cote)));
+  }
+  const images = conv.images || (conv.image ? [conv.image] : []); // conv.image : ancien format
 
   const messages = [
     ...(media ? [] : historiqueCourt(conv.messages)),
     { role: 'user', content: chat },
   ];
-  if (conv.image && accepteImage(modele)) {
-    messages[messages.length - 1] = { role: 'user', content: [{ type: 'text', text: chat }, { type: 'image_url', image_url: { url: conv.image } }] };
+  if (images.length && accepteImage(modele)) {
+    messages[messages.length - 1] = { role: 'user', content: [{ type: 'text', text: chat }, ...images.map((url) => ({ type: 'image_url', image_url: { url } }))] };
   }
 
   const { gratuit } = tarif(modele);
@@ -117,6 +129,13 @@ app.get('/api/poe', route(async (req, res) => {
   res.json(await enFile(texte(req.query.uid), () => repondre(req.query)));
 }));
 
+// Même service en POST (JSON), pour envoyer des photos sans passer par une URL.
+app.post('/api/poe', express.json({ limit: '4mb' }), route(async (req, res) => {
+  const corps = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  const q = Object.fromEntries(Object.entries(corps).map(([k, v]) => [k, ['number', 'boolean'].includes(typeof v) ? String(v) : v]));
+  res.json(await enFile(texte(q.uid), () => repondre(q)));
+}));
+
 app.get('/api/poe/models', route(async (req, res) => {
   const q = texte(req.query.q).toLowerCase();
   const abonne = (await actualiserSoldes()).some((k) => k.abonne && !k.invalide);
@@ -163,6 +182,8 @@ app.get('/api/poe/reset', route(async (req, res) => {
 
 app.use((_req, _res, next) => next(new ErreurApi(404, 'route_inconnue', 'Route inconnue. Voir /')));
 app.use((e, _req, res, _next) => {
+  if (e.type === 'entity.too.large') e = new ErreurApi(413, 'requete_trop_lourde', 'Requête supérieure à 4 Mo : réduisez les images.');
+  else if (e.type === 'entity.parse.failed') e = new ErreurApi(400, 'json_invalide', 'Le corps de la requête n’est pas un JSON valide.');
   const connue = e instanceof ErreurApi;
   if (!connue) console.error(e);
   res.status(connue ? e.status : e.status || 500).json({

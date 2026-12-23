@@ -178,6 +178,35 @@ test('image : réduite à 768 px en JPEG', async () => {
   const m = await sharp(Buffer.from((await reduireImage(png, 768)).split(',')[1], 'base64')).metadata();
   assert.deepEqual([m.format, m.width, m.height], ['jpeg', 768, 512]);
 });
+const post = async (corps) => {
+  const r = await fetch(`${url}/api/poe`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof corps === 'string' ? corps : JSON.stringify(corps) });
+  return { status: r.status, j: await r.json() };
+};
+test('POST : photos intégrées, réduites, gardées pour la suite', async () => {
+  const sharp = (await import('sharp')).default;
+  const photo = async (c) => `data:image/png;base64,${(await sharp({ create: { width: 1000, height: 500, channels: 3, background: c } }).png().toBuffer()).toString('base64')}`;
+  const images = [await photo('red'), await photo('blue')];
+  assert.equal((await post({ chat: 'a', uid: 'p1', images })).status, 200);
+  const envoyees = appels[0].corps.messages[0].content.slice(1).map((x) => x.image_url.url);
+  assert.equal(envoyees.length, 2);
+  assert.ok(envoyees.every((u) => u.startsWith('data:image/jpeg;base64,')) && envoyees[0] !== envoyees[1]);
+  await get({ chat: 'b', uid: 'p1' });
+  assert.equal(appels[1].corps.messages.at(-1).content.length, 3);
+  assert.equal((await post({ chat: 'a', images: Array(5).fill(images[0]) })).status, 400);
+  assert.equal((await post({ chat: 'a', images: ['data:image/png;base64,AAAA'] })).j.error.code, 'image_illisible');
+  assert.equal((await post({ chat: 'a', images: ['http://127.0.0.1/a.png'] })).j.error.code, 'image_url_interdite');
+});
+test('POST : réglages numériques, erreurs et CORS', async () => {
+  repondre = () => ok('https://x.y/v.mp4');
+  assert.equal((await post({ chat: 'v', model: 'video', confirm: true, duration: 5, nocache: true })).status, 200);
+  assert.equal(appels[0].corps.duration, 5);
+  assert.equal((await post('{oups')).j.error.code, 'json_invalide');
+  assert.equal((await post({ chat: 'x'.repeat(4.2e6) })).status, 413);
+  const r = await fetch(`${url}/api/poe`, { method: 'OPTIONS' });
+  assert.equal(r.status, 204);
+  assert.equal(r.headers.get('access-control-allow-origin'), '*');
+  assert.match(r.headers.get('access-control-allow-methods'), /POST/);
+});
 test('entrées invalides', async () => {
   assert.equal((await get({})).status, 400);
   assert.equal((await get({ chat: 'a', model: 'nexiste-pas' })).status, 404);

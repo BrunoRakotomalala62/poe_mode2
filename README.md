@@ -19,6 +19,7 @@ npm run verifier   # met à jour MODELES.md et modeles.json, aucun point dépens
 |---|---|
 | `GET /api/poe?chat=...&model=...&uid=123` | Texte, conversation suivie par `uid` |
 | `GET /api/poe?chat=...&model=...&image_url=URL&uid=123` | Texte + image, les questions suivantes n'ont plus besoin de `image_url` |
+| `POST /api/poe` | Mêmes paramètres en JSON, plus `images` : jusqu'à 4 images (URL ou `data:image/...;base64,...`) |
 | `GET /api/poe/models` | Tous les modèles, du moins cher au plus cher (`?accessible=1`, `?gratuit=1`, `?vision=1`, `?q=claude`) |
 | `GET /api/poe/quota` | Solde de chaque clé (0 point) |
 | `GET /api/poe/reset?uid=123` | Efface une conversation |
