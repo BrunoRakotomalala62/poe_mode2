@@ -1,0 +1,5 @@
+node_modules/
+poe.txt
+data/
+.env*
+.vercel/

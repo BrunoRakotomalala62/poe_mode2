@@ -1,0 +1,10 @@
+{
+  "name": "poe-api",
+  "version": "1.0.0",
+  "description": "API REST GET pour les modèles de Poe, avec rotation de clés et plafond de points",
+  "type": "module",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "verifier": "node verifier-modeles.js", "test": "node --test test/" },
+  "engines": { "node": ">=20.10" },
+  "dependencies": { "express": "^4.21.2", "sharp": "^0.34.0" }
+}

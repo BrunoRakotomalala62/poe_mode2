@@ -1,0 +1,4 @@
+poe.txt
+data/
+.env*
+test/
